@@ -99,7 +99,7 @@ function Produtos({ itens, estoques, admin, consulta, inativos, buscar, executar
       <label>Código de barras<input value={form.codigoDeBarras} onChange={(e) => setForm({ ...form, codigoDeBarras: e.target.value })} maxLength="64" required /></label>
       <label>Preço (R$)<input type="number" min="0" step="0.01" value={form.preco} onChange={(e) => setForm({ ...form, preco: e.target.value })} required /></label>
       {!editando && <label>Quantidade inicial<input type="number" min="0" step="1" value={form.quantidade} onChange={(e) => setForm({ ...form, quantidade: e.target.value })} required /></label>}
-      <label>Estoque<select value={form.estoqueId} onChange={(e) => setForm({ ...form, estoqueId: e.target.value })} required><option value="">Selecione</option>{ativos.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}</select></label>
+      <label>Estoque<select value={form.estoqueId} onChange={(e) => setForm({ ...form, estoqueId: e.target.value })} required><option value="">Selecione</option>{estoques.filter((e) => e.ativo || e.id === form.estoqueId).map((e) => <option key={e.id} value={e.id}>{e.ativo ? e.nome : `${e.nome} (inativo)`}</option>)}</select></label>
       <button className="button primary" disabled={!ativos.length}>{editando ? 'Salvar alterações' : 'Cadastrar produto'}</button>
       {!ativos.length && <p className="muted">Cadastre ou ative um estoque antes de criar produtos.</p>}
     </form>}
@@ -140,7 +140,7 @@ function Estoques({ itens, admin, executar }) {
   </section>;
 }
 
-function Usuarios({ itens, usuarioAtual, executar }) {
+function Usuarios({ itens, usuarioAtual, executar, atualizarSessao }) {
   const vazio = { nome: '', email: '', senha: '', perfil: 'operador' };
   const [form, setForm] = useState(vazio);
   const [editando, setEditando] = useState(null);
@@ -152,14 +152,16 @@ function Usuarios({ itens, usuarioAtual, executar }) {
     const dados = { nome: form.nome, email: form.email, perfil: form.perfil };
     if (form.senha) dados.senha = form.senha;
     const ok = await executar(() => api(editando ? `/usuarios/${editando}` : '/usuarios', { method: editando ? 'PATCH' : 'POST', body: dados }), editando ? 'Usuário atualizado.' : 'Usuário criado.');
+    if (ok && editando === usuarioAtual.id) atualizarSessao();
     if (ok) { setForm(vazio); setEditando(null); }
   }
+  const editandoASiMesmo = editando === usuarioAtual.id;
   return <section><div className="page-heading"><div><p className="eyebrow">ACESSO</p><h1>Usuários</h1><p className="muted">Área restrita ao perfil admin.</p></div></div>
     <form className="panel form-grid" onSubmit={salvar}><div className="panel-title"><h2>{editando ? 'Editar usuário' : 'Cadastrar usuário'}</h2>{editando && <button type="button" className="button ghost" onClick={() => { setEditando(null); setForm(vazio); }}>Cancelar</button>}</div>
       <label>Nome<input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} minLength="2" maxLength="120" required /></label>
       <label>E-mail<input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></label>
       <label>Senha <small>{editando ? '(vazia mantém a atual)' : '(10+ caracteres, maiúscula, minúscula e número)'}</small><input type="password" value={form.senha} onChange={(e) => setForm({ ...form, senha: e.target.value })} minLength="10" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,72}" autoComplete="new-password" required={!editando} /></label>
-      <label>Perfil<select value={form.perfil} onChange={(e) => setForm({ ...form, perfil: e.target.value })}><option value="operador">Operador</option><option value="admin">Admin</option></select></label>
+      <label>Perfil<select value={form.perfil} disabled={editandoASiMesmo} title={editandoASiMesmo ? 'Você não pode mudar o seu próprio perfil' : undefined} onChange={(e) => setForm({ ...form, perfil: e.target.value })}><option value="operador">Operador</option><option value="admin">Admin</option></select></label>
       {erroLocal && <p className="alert error">{erroLocal}</p>}<button className="button primary">{editando ? 'Salvar usuário' : 'Criar usuário'}</button>
     </form>
     <div className="panel table-panel"><div className="panel-title"><h2>Contas cadastradas</h2><span className="muted">{itens.length} registro(s)</span></div><div className="table-scroll"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ações</th></tr></thead><tbody>
@@ -187,6 +189,7 @@ export default function App() {
   const sair = useCallback(() => {
     limparToken(); setToken(null); setUsuario(null);
     setDados({ produtos: [], estoques: [], usuarios: [] });
+    setConsulta(''); setIncluirInativos(false); setErro(''); setAviso('');
     setCarregandoAuth(false);
     setPagina('inicio');
   }, []);
@@ -203,6 +206,17 @@ export default function App() {
       .finally(() => { if (ativo) setCarregandoAuth(false); });
     return () => { ativo = false; };
   }, [token, sair]);
+
+  // A mensagem de sucesso some sozinha depois de alguns segundos.
+  useEffect(() => {
+    if (!aviso) return undefined;
+    const timer = window.setTimeout(() => setAviso(''), 4000);
+    return () => window.clearTimeout(timer);
+  }, [aviso]);
+
+  function irPara(id) {
+    setPagina(id); setErro(''); setAviso('');
+  }
 
   function tentarValidarSessao() {
     setCarregandoAuth(true);
@@ -279,17 +293,17 @@ export default function App() {
   const menu = [['inicio', 'Resumo'], ['produtos', 'Produtos'], ['estoques', 'Estoques'], ...(admin ? [['usuarios', 'Usuários']] : [])];
   return <div className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark">E</span><div><strong>Estoque</strong><small>PAINEL DE CONTROLE</small></div></div>
-      <nav>{menu.map(([id, nome]) => <button key={id} className={pagina === id ? 'nav-item active' : 'nav-item'} onClick={() => setPagina(id)}>{nome}</button>)}</nav>
+      <nav>{menu.map(([id, nome]) => <button key={id} className={pagina === id ? 'nav-item active' : 'nav-item'} onClick={() => irPara(id)}>{nome}</button>)}</nav>
       <div className="sidebar-footer"><span className="avatar">{usuario.nome.slice(0, 1).toUpperCase()}</span><div><strong>{usuario.nome}</strong><small>{usuario.perfil}</small></div></div>
     </aside>
     <main className="main-area"><header className="topbar"><div><p className="eyebrow">SISTEMA DE ESTOQUE</p><p className="muted">Área de gerenciamento</p></div><button className="button ghost" onClick={sair}>Sair</button></header>
-      {erro && <p className="alert error" role="alert">{erro}</p>}
-      {aviso && <p className="alert success" role="status">{aviso}</p>}
+      {erro && <p className="alert error toast" role="alert">{erro}<button type="button" aria-label="Fechar aviso" onClick={() => setErro('')}>×</button></p>}
+      {!erro && aviso && <p className="alert success toast" role="status">{aviso}</p>}
       {carregandoDados && <p className="muted">Atualizando informações…</p>}
       {pagina === 'inicio' && <Resumo produtos={dados.produtos} estoques={dados.estoques} />}
       {pagina === 'produtos' && <Produtos itens={dados.produtos} estoques={dados.estoques} admin={admin} consulta={consulta} inativos={incluirInativos} buscar={buscarProdutos} executar={executar} />}
       {pagina === 'estoques' && <Estoques itens={dados.estoques} admin={admin} executar={executar} />}
-      {pagina === 'usuarios' && admin && <Usuarios itens={dados.usuarios} usuarioAtual={usuario} executar={executar} />}
+      {pagina === 'usuarios' && admin && <Usuarios itens={dados.usuarios} usuarioAtual={usuario} executar={executar} atualizarSessao={() => api('/auth/me').then((res) => setUsuario(res.usuario)).catch(() => {})} />}
       <footer className="footer">TCC26 · Painel interno de controle de estoque</footer>
     </main>
   </div>;

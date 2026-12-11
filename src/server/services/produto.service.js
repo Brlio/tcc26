@@ -18,7 +18,10 @@ export async function criarProduto(dados) {
 }
 
 export async function editarProduto(id, dados) {
- if (dados.estoqueId) await exigirEstoqueAtivo(dados.estoqueId);
+ const existente = await buscarProdutoPorId(id);
+ if (!existente) throw httpError(404, 'Produto não encontrado.');
+ // Só exige estoque ativo quando o produto muda de estoque.
+ if (dados.estoqueId && dados.estoqueId !== existente.estoqueId) await exigirEstoqueAtivo(dados.estoqueId);
  if (dados.preco !== undefined) dados.preco = dados.preco.toFixed(2);
  const atualizado = await atualizarRepo(id, dados);
  if (!atualizado) throw httpError(404, 'Produto não encontrado.');

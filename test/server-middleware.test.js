@@ -3,7 +3,7 @@ import test from 'node:test';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { errorHandler } from '../src/server/middleware/error.middleware.js';
-import { autenticar } from '../src/server/middleware/auth.middleware.js';
+import { verificarToken as autenticar } from '../src/server/middleware/auth.middleware.js';
 
 function respostaFalsa() {
   return {

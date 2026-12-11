@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as usuarioService from '../services/usuario.service.js';
+import { httpError } from '../http-error.js';
 
 const criarSchema = z.object({
   nome: z.string().min(1),
@@ -44,9 +45,17 @@ export async function criar(req, res, next) {
   }
 }
 
+// Impede o administrador de trancar a si mesmo fora do sistema.
+function protegerPropriaConta(req, { ativo, perfil }) {
+  if (req.params.id !== req.usuario.id) return;
+  if (ativo === false) throw httpError(400, 'Você não pode inativar a sua própria conta.');
+  if (perfil && perfil !== 'admin') throw httpError(400, 'Você não pode remover o seu próprio acesso de administrador.');
+}
+
 export async function editar(req, res, next) {
   try {
     const dados = editarSchema.parse(req.body);
+    protegerPropriaConta(req, dados);
     const usuario = await usuarioService.editarUsuario(req.params.id, dados);
     res.json({ data: usuario });
   } catch (err) {
@@ -56,6 +65,7 @@ export async function editar(req, res, next) {
 
 export async function desativar(req, res, next) {
   try {
+    protegerPropriaConta(req, { ativo: false });
     const usuario = await usuarioService.alterarStatusUsuario(req.params.id, false);
     res.json({ data: usuario });
   } catch (err) {
@@ -75,6 +85,7 @@ export async function ativar(req, res, next) {
 export async function status(req, res, next) {
   try {
     const { ativo } = z.object({ ativo: z.boolean() }).parse(req.body);
+    protegerPropriaConta(req, { ativo });
     const usuario = await usuarioService.alterarStatusUsuario(req.params.id, ativo);
     res.json({ data: usuario });
   } catch (err) {
