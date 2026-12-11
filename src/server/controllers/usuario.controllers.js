@@ -4,14 +4,14 @@ import * as usuarioService from '../services/usuario.service.js';
 const criarSchema = z.object({
   nome: z.string().min(1),
   email: z.string().email(),
-  senha: z.string().min(6),
+  senha: z.string().min(10).max(72).regex(/(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,72}/),
   perfil: z.enum(['admin', 'operador']).optional(),
 });
 
 const editarSchema = z.object({
   nome: z.string().min(1).optional(),
   email: z.string().email().optional(),
-  senha: z.string().min(6).optional(),
+  senha: z.string().min(10).max(72).regex(/(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{10,72}/).optional(),
   perfil: z.enum(['admin', 'operador']).optional(),
   ativo: z.boolean().optional(),
 });
@@ -66,6 +66,16 @@ export async function desativar(req, res, next) {
 export async function ativar(req, res, next) {
   try {
     const usuario = await usuarioService.alterarStatusUsuario(req.params.id, true);
+    res.json({ data: usuario });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function status(req, res, next) {
+  try {
+    const { ativo } = z.object({ ativo: z.boolean() }).parse(req.body);
+    const usuario = await usuarioService.alterarStatusUsuario(req.params.id, ativo);
     res.json({ data: usuario });
   } catch (err) {
     next(err);

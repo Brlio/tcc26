@@ -1,7 +1,7 @@
 {
-  "name": "tcc26",
+  "name": "tcc26-facil",
   "version": "1.0.0",
-  "description": "",
+  "description": "TCC26 — Controle de estoque (React + Express + PostgreSQL/Neon), pronto para Cloudflare Workers",
   "homepage": "https://github.com/Brlio/tcc26#readme",
   "bugs": {
     "url": "https://github.com/Brlio/tcc26/issues"
@@ -13,20 +13,19 @@
   "license": "ISC",
   "author": "",
   "type": "module",
-  "main": "index.js",
   "scripts": {
-    "test": "node --test",
-    "dev": "node --watch src/server/index.js",
+    "setup": "npm install && npm run build && npm run db:migrate",
+    "build": "npm --prefix frontend ci && npm --prefix frontend run build",
     "start": "node src/server/index.js",
-    "db:generate": "drizzle-kit generate",
+    "dev": "node --watch src/server/index.js",
+    "test": "node --test",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio",
-    "db:backup": "node scripts/backup-db.js",
-    "admin:create": "node scripts/create-admin.js"
+    "cf:dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "cf:secrets": "node scripts/enviar-segredos.js"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.1.0",
-    "bcrypt": "^6.0.0",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
     "dotenv": "^18.0.9",
@@ -38,6 +37,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.11"
+    "drizzle-kit": "^0.31.11",
+    "wrangler": "^4.173.1"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=20"
   }
 }

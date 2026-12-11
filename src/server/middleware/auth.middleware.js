@@ -2,6 +2,9 @@ import jwt from 'jsonwebtoken';
 import { httpError } from '../http-error.js';
 
 export function autenticar(req, res, next) {
+  if (!process.env.JWT_SECRET) {
+    return next(httpError(500, 'JWT_SECRET não está configurado no servidor.'));
+  }
   const authHeader = req.headers.authorization;
   if (!authHeader) {
     return next(httpError(401, 'Token não fornecido.'));
@@ -14,7 +17,7 @@ export function autenticar(req, res, next) {
   if (!/^Bearer$/i.test(scheme)) {
     return next(httpError(401, 'Token mal formatado.'));
   }
-  jwt.verify(token, process.env.JWT_SECRET || 'segredo_padrao', (err, decoded) => {
+  jwt.verify(token, process.env.JWT_SECRET, (err, decoded) => {
     if (err) {
       return next(httpError(401, 'Token inválido.'));
     }

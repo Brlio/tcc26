@@ -1,0 +1,33 @@
+name: CI
+
+# Só verifica se o projeto está saudável. O deploy é feito pelo próprio Cloudflare
+# (Workers Builds), que publica automaticamente a cada push na branch main.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Lint do painel
+        run: npm ci --prefix frontend && npm run lint --prefix frontend
+
+      - name: Build + verificação do Worker (sem publicar)
+        run: npx wrangler deploy --dry-run --outdir .wrangler-dry-run

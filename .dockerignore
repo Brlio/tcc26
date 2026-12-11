@@ -1,0 +1,53 @@
+# Dependencies
+node_modules
+frontend/node_modules
+
+# Build outputs
+frontend/dist
+dist
+build
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# IDE/Editor
+.vscode
+.idea
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Test coverage
+coverage
+.nyc_output
+
+# Git
+.git
+.gitignore
+
+# Docker
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+# Documentation
+README.md
+*.md
+
+# Database migrations (local only, CI handles)
+drizzle/
+!drizzle/*.sql
+
+# Backup
+backups/

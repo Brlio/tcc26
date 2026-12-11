@@ -1,5 +1,1 @@
-function getUsers(req, res){
-    const users = req.body
-    inserirUsuarios(users)
-    req.status(200)
-}
+export { listar as getUsers } from './usuario.controllers.js';

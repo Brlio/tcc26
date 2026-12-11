@@ -1,4 +1,4 @@
-import bcrypt from 'bcrypt';
+import bcrypt from 'bcryptjs';
 import { buscarUsuarioPorEmail, buscarUsuarioPorId, listarUsuarios as listarRepo, inserirUsuario, atualizarUsuario as atualizarRepo } from '../repository/usuario.repository.js';
 import { httpError } from '../http-error.js';
 
@@ -14,11 +14,12 @@ export async function obterUsuario(id) {
 }
 
 export async function criarUsuario(dados) {
- const existente = await buscarUsuarioPorEmail(dados.email);
+ const email = dados.email.trim().toLowerCase();
+ const existente = await buscarUsuarioPorEmail(email);
  if (existente) throw httpError(409, 'E-mail já cadastrado.');
  const senhaHash = await bcrypt.hash(dados.senha, 10);
  const { senha, ...rest } = dados;
- const criado = await inserirUsuario({ ...rest, senhaHash });
+ const criado = await inserirUsuario({ ...rest, email, senhaHash });
  const { senhaHash: _, ...publico } = criado;
  return publico;
 }
@@ -26,11 +27,13 @@ export async function criarUsuario(dados) {
 export async function editarUsuario(id, dados) {
  const existente = await buscarUsuarioPorId(id);
  if (!existente) throw httpError(404, 'Usuário não encontrado.');
- if (dados.email && dados.email !== existente.email) {
-   const emailDuplicado = await buscarUsuarioPorEmail(dados.email);
+ const email = dados.email?.trim().toLowerCase();
+ if (email && email !== existente.email.trim().toLowerCase()) {
+   const emailDuplicado = await buscarUsuarioPorEmail(email);
    if (emailDuplicado) throw httpError(409, 'E-mail já cadastrado.');
  }
  const updateData = { ...dados };
+ if (email) updateData.email = email;
  if (updateData.senha) {
    updateData.senhaHash = await bcrypt.hash(updateData.senha, 10);
    delete updateData.senha;

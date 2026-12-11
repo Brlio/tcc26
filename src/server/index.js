@@ -1,36 +1,14 @@
+// Ponto de entrada para rodar no computador / servidor Node (npm start).
+// No Cloudflare, o ponto de entrada é src/worker.js.
 import 'dotenv/config';
-import bcrypt from 'bcrypt';
-import app from './app.js';
-import { db } from '../DB/connection.js';
-import { usuariosTable } from '../DB/schemas/usuario.js';
-import { eq } from 'drizzle-orm';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { criarApp } from './app.js';
+import { seedAdmin } from './seed.js';
 
 const PORT = process.env.PORT || 3000;
-
-async function seedAdmin() {
-  const { ADMIN_NAME, ADMIN_EMAIL, ADMIN_PASSWORD } = process.env;
-  if (!ADMIN_NAME || !ADMIN_EMAIL || !ADMIN_PASSWORD) {
-    throw new Error('Defina ADMIN_NAME, ADMIN_EMAIL e ADMIN_PASSWORD no .env.');
-  }
-
-  const [existente] = await db
-    .select()
-    .from(usuariosTable)
-    .where(eq(usuariosTable.email, ADMIN_EMAIL))
-    .limit(1);
-
-  if (!existente) {
-    const senhaHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
-    await db.insert(usuariosTable).values({
-      nome: ADMIN_NAME,
-      email: ADMIN_EMAIL,
-      senhaHash,
-      perfil: 'admin',
-      ativo: true,
-    });
-    console.log(`[Seed] Administrador ${ADMIN_EMAIL} criado com sucesso.`);
-  }
-}
+const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const app = criarApp({ pastaFrontend: path.join(raiz, 'frontend', 'dist') });
 
 async function start() {
   try {

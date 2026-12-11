@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { db } from '../../DB/connection.js';
 import { usuariosTable } from '../../DB/schemas/usuario.js';
 
@@ -8,7 +8,9 @@ const camposPublicos = {
 };
 
 export async function buscarUsuarioPorEmail(email) {
- const [row] = await db.select().from(usuariosTable).where(eq(usuariosTable.email, email)).limit(1);
+ const normalizado = String(email).trim().toLowerCase();
+ const [row] = await db.select().from(usuariosTable)
+  .where(sql`lower(${usuariosTable.email}) = ${normalizado}`).limit(1);
  return row ?? null;
 }
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, limparToken, salvarToken } from './api.js';
 
 const produtoVazio = { nome: '', codigoDeBarras: '', quantidade: '0', preco: '', estoqueId: '' };
@@ -55,9 +55,6 @@ function Produtos({ itens, estoques, admin, consulta, inativos, buscar, executar
   const [movimentos, setMovimentos] = useState({});
   const ativos = estoques.filter((e) => e.ativo);
 
-  useEffect(() => setTermo(consulta), [consulta]);
-  useEffect(() => setMostrarInativos(inativos), [inativos]);
-
   function editar(produto) {
     setEditando(produto.id);
     setForm({ nome: produto.nome, codigoDeBarras: produto.codigoDeBarras, quantidade: String(produto.quantidade), preco: String(produto.preco), estoqueId: produto.estoqueId });
@@ -85,7 +82,7 @@ function Produtos({ itens, estoques, admin, consulta, inativos, buscar, executar
       window.alert('Informe um número inteiro diferente de zero. Use positivo para entrada e negativo para saída.');
       return;
     }
-    executar(() => api(`/produtos/${produto.id}/estoque`, { method: 'POST', body: { alteracao } }), 'Saldo atualizado.');
+    executar(() => api(`/produtos/${produto.id}/movimentar`, { method: 'POST', body: { alteracao } }), 'Saldo atualizado.');
   }
 
   return <section>
@@ -183,16 +180,19 @@ export default function App() {
   const [aviso, setAviso] = useState('');
   const [carregandoAuth, setCarregandoAuth] = useState(Boolean(token));
   const [carregandoDados, setCarregandoDados] = useState(false);
+  const carregamentoRef = useRef(0);
+  const mutacaoRef = useRef(false);
   const admin = usuario?.perfil === 'admin';
 
   const sair = useCallback(() => {
     limparToken(); setToken(null); setUsuario(null);
     setDados({ produtos: [], estoques: [], usuarios: [] });
+    setCarregandoAuth(false);
     setPagina('inicio');
   }, []);
 
   useEffect(() => {
-    if (!token) { setCarregandoAuth(false); return undefined; }
+    if (!token) return undefined;
     let ativo = true;
     api('/auth/me').then((res) => { if (ativo) setUsuario(res.usuario); })
       .catch((error) => {
@@ -204,25 +204,42 @@ export default function App() {
     return () => { ativo = false; };
   }, [token, sair]);
 
+  function tentarValidarSessao() {
+    setCarregandoAuth(true);
+    setErro('');
+    api('/auth/me').then((res) => setUsuario(res.usuario))
+      .catch((error) => {
+        if (error.status === 401) sair();
+        else setErro(error.message);
+      })
+      .finally(() => setCarregandoAuth(false));
+  }
+
   const carregar = useCallback(async (q = '', inativos = false) => {
     if (!usuario) return;
+    const requisicao = ++carregamentoRef.current;
     setCarregandoDados(true); setErro('');
     try {
-      const busca = new URLSearchParams({ limit: '100', offset: '0', inativos: inativos ? 'true' : 'false' });
+      const busca = new URLSearchParams({ limit: '100', offset: '0', ativo: inativos ? 'true' : 'false' });
       if (q.trim()) busca.set('q', q.trim());
       const [p, e, u] = await Promise.all([
         api(`/produtos?${busca.toString()}`),
         api('/estoques'),
         admin ? api('/usuarios') : Promise.resolve({ data: [] }),
       ]);
-      setDados({ produtos: p.data, estoques: e.data, usuarios: u.data });
+      if (requisicao === carregamentoRef.current) setDados({ produtos: p.data, estoques: e.data, usuarios: u.data });
     } catch (error) {
+      if (requisicao !== carregamentoRef.current) return;
       if (error.status === 401) sair();
       else setErro(error.message);
-    } finally { setCarregandoDados(false); }
+    } finally { if (requisicao === carregamentoRef.current) setCarregandoDados(false); }
   }, [usuario, admin, sair]);
 
-  useEffect(() => { if (usuario) carregar().catch((error) => setErro(error.message)); }, [usuario, carregar]);
+  useEffect(() => {
+    if (!usuario) return undefined;
+    const timer = window.setTimeout(() => { void carregar(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [usuario, carregar]);
 
   async function login(email, senha) {
     const res = await api('/auth/login', { method: 'POST', body: { email, senha } });
@@ -230,6 +247,8 @@ export default function App() {
   }
 
   async function executar(acao, sucesso) {
+    if (mutacaoRef.current) return false;
+    mutacaoRef.current = true;
     setErro(''); setAviso('');
     try {
       await acao(); setAviso(sucesso);
@@ -239,6 +258,8 @@ export default function App() {
       if (error.status === 401) sair();
       else setErro(error.message);
       return false;
+    } finally {
+      mutacaoRef.current = false;
     }
   }
 
@@ -248,7 +269,12 @@ export default function App() {
   }
 
   if (!token) return <Login onLogin={login} />;
-  if (carregandoAuth || !usuario) return <main className="loading">Validando sua sessão…</main>;
+  if (carregandoAuth) return <main className="loading">Validando sua sessão…</main>;
+  if (!usuario) return <main className="loading"><div>
+    <p className="alert error" role="alert">{erro || 'Não foi possível validar sua sessão.'}</p>
+    <button className="button primary" onClick={tentarValidarSessao}>Tentar novamente</button>{' '}
+    <button className="button ghost" onClick={sair}>Voltar ao login</button>
+  </div></main>;
 
   const menu = [['inicio', 'Resumo'], ['produtos', 'Produtos'], ['estoques', 'Estoques'], ...(admin ? [['usuarios', 'Usuários']] : [])];
   return <div className="app-shell">
@@ -268,4 +294,3 @@ export default function App() {
     </main>
   </div>;
 }
-

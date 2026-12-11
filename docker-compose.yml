@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  # Banco PostgreSQL para desenvolvimento local
+  postgres:
+    image: postgres:16-alpine
+    container_name: tcc26-postgres
+    environment:
+      POSTGRES_USER: tcc26
+      POSTGRES_PASSWORD: tcc26
+      POSTGRES_DB: tcc26
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tcc26 -d tcc26"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # API + Frontend (build local)
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: tcc26-app
+    environment:
+      DATABASE_URL: postgresql://tcc26:tcc26@postgres:5432/tcc26
+      JWT_SECRET: dev-secret-change-in-production-min-32-chars
+      JWT_EXPIRES_IN: 8h
+      PORT: 3000
+      NODE_ENV: development
+      CORS_ORIGIN: http://localhost:3000
+      ADMIN_NAME: Administrador
+      ADMIN_EMAIL: admin@local.com
+      ADMIN_PASSWORD: AdminSeguro123
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      # Para desenvolvimento: hot reload do backend
+      - ./src:/app/src:ro
+      - ./drizzle:/app/drizzle:ro
+      - ./drizzle.config.js:/app/drizzle.config.js:ro
+
+volumes:
+  pgdata:

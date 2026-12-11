@@ -20,6 +20,7 @@ const editarSchema = z.object({
 const movimentarSchema = z.object({
   alteracao: z.number().int(),
 });
+const statusSchema = z.object({ ativo: z.boolean() });
 
 export async function listar(req, res, next) {
   try {
@@ -71,6 +72,16 @@ export async function movimentar(req, res, next) {
   try {
     const { alteracao } = movimentarSchema.parse(req.body);
     const produto = await produtoService.movimentarProduto(req.params.id, alteracao);
+    res.json({ data: produto });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function status(req, res, next) {
+  try {
+    const { ativo } = statusSchema.parse(req.body);
+    const produto = await produtoService.alterarStatusProduto(req.params.id, ativo);
     res.json({ data: produto });
   } catch (err) {
     next(err);
